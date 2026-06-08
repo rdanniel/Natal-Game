@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NATAL — a zodiac dueling game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0917; --bg2:#13102a; --ink:#ece6f5; --muted:#9089ad;
+    --gold:#e2c275; --gold-dim:#7a6a3e; --line:#2a2545;
+    --fire:#e2603f; --earth:#8aa85a; --air:#bfa6e6; --water:#46a7c4;
+    --win:#7ad19a; --lose:#c66; --card:#171331;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--ink);font-family:'Jost',sans-serif;-webkit-font-smoothing:antialiased}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(1100px 700px at 80% -10%, rgba(98,76,180,.20), transparent 60%),
+      radial-gradient(900px 600px at 10% 110%, rgba(70,167,196,.14), transparent 60%),
+      var(--bg);
+    position:relative; overflow-x:hidden;
+  }
+  #stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+  #app{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:22px 16px 60px}
+
+  .title{font-family:'Cinzel',serif;letter-spacing:.18em;font-weight:700;
+    font-size:clamp(22px,4.4vw,34px);text-align:center;
+    background:linear-gradient(180deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{text-align:center;color:var(--muted);letter-spacing:.42em;font-size:11px;text-transform:uppercase;margin-top:4px}
+
+  .scorebar{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0 8px}
+  .pill{border:1px solid var(--line);background:rgba(23,19,49,.6);border-radius:999px;
+    padding:6px 14px;font-size:12px;letter-spacing:.08em;color:var(--muted);display:flex;gap:8px;align-items:center}
+  .pill b{color:var(--gold);font-weight:600}
+  .pill .you{color:var(--win)} .pill .ai{color:var(--air)}
+
+  .houses{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin:8px 0}
+  .hslot{aspect-ratio:3/4;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.02);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;min-height:42px}
+  .hslot .hn{position:absolute;top:2px;left:4px;font-size:8px;color:var(--gold-dim)}
+  .hslot .hg{font-size:18px;line-height:1}
+  .hslot.filled{border-color:var(--gold-dim);box-shadow:inset 0 0 12px rgba(226,194,117,.12)}
+  .hlabel{font-family:'Cinzel',serif;font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;margin:14px 0 5px;display:flex;align-items:center;gap:8px}
+  .hlabel.you{color:var(--win)} .hlabel.ai{color:var(--air)}
+  .hlabel .ct{margin-left:auto;color:var(--gold);font-size:12px;letter-spacing:.05em}
+
+  .field{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+  .col{border:1px solid var(--line);border-radius:14px;padding:10px 8px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0))}
+  .colh{text-align:center;font-family:'Cinzel',serif;letter-spacing:.14em;font-size:12px;color:var(--gold);text-transform:uppercase;margin-bottom:8px}
+  .colh .pg{display:block;font-size:20px;color:var(--ink);margin-bottom:2px}
+  .slot{height:118px;border-radius:11px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;
+    color:var(--muted);font-size:11px;letter-spacing:.1em;transition:.15s;position:relative}
+  .slot.target{border-style:solid;border-color:var(--gold);cursor:pointer;box-shadow:0 0 16px rgba(226,194,117,.18)}
+  .slot.target:hover{background:rgba(226,194,117,.06)}
+  .vs{text-align:center;font-family:'Cinzel',serif;color:var(--gold-dim);font-size:11px;letter-spacing:.2em;margin:7px 0}
+
+  .card{width:100%;height:118px;border-radius:11px;background:var(--card);border:1px solid var(--line);
+    padding:9px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;cursor:default;
+    box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .card .glyph{font-size:30px;line-height:1;text-align:center;margin-top:2px}
+  .card .nm{font-family:'Cinzel',serif;font-size:12px;text-align:center;letter-spacing:.06em}
+  .card .meta{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+  .card .el{font-weight:600} .card .mod{color:var(--muted)}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px}
+  .card.Fire::before{background:var(--fire)} .card.Earth::before{background:var(--earth)}
+  .card.Air::before{background:var(--air)} .card.Water::before{background:var(--water)}
+  .card.Fire .el{color:var(--fire)} .card.Earth .el{color:var(--earth)}
+  .card.Air .el{color:var(--air)} .card.Water .el{color:var(--water)}
+  .card.sel{outline:2px solid var(--gold);transform:translateY(-6px);box-shadow:0 14px 28px rgba(0,0,0,.5)}
+  .card.pickable{cursor:pointer} .card.pickable:hover{transform:translateY(-4px)}
+  .card.back{background:repeating-linear-gradient(45deg,#1a1638,#1a1638 6px,#171331 6px,#171331 12px);
+    align-items:center;justify-content:center}
+  .card.back::after{content:"✦";font-size:26px;color:var(--gold-dim)}
+  .card.win{outline:2px solid var(--win)} .card.draw{outline:2px solid var(--gold-dim)} .card.loseo{opacity:.55}
+  .card .tag{position:absolute;top:6px;right:6px;font-size:8px;letter-spacing:.08em;padding:2px 5px;border-radius:4px;text-transform:uppercase}
+  .tag.W{background:rgba(122,209,154,.18);color:var(--win)} .tag.L{background:rgba(204,102,102,.16);color:var(--lose)} .tag.D{background:rgba(122,106,62,.25);color:var(--gold)}
+  .card.claimable{cursor:pointer;outline:2px dashed var(--gold)} .card.claimable:hover{transform:translateY(-4px)}
+  .card.dim{opacity:.32;pointer-events:none}
+
+  .hand{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:430px;margin:0 auto}
+
+  .bar{text-align:center;margin:18px 0 8px;min-height:24px;color:var(--ink);font-size:14px;letter-spacing:.02em}
+  .bar .em{color:var(--gold);font-family:'Cinzel',serif}
+  .btn{font-family:'Cinzel',serif;letter-spacing:.16em;text-transform:uppercase;font-size:13px;
+    background:linear-gradient(180deg,#26204a,#1a1636);color:var(--gold);border:1px solid var(--gold-dim);
+    padding:12px 26px;border-radius:999px;cursor:pointer;transition:.15s;display:inline-flex;gap:8px;align-items:center}
+  .btn:hover{border-color:var(--gold);box-shadow:0 0 22px rgba(226,194,117,.25);transform:translateY(-1px)}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn.ghost{background:transparent;color:var(--muted);border-color:var(--line)}
+  .center{text-align:center}
+
+  .resolve{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;background:rgba(23,19,49,.5)}
+  .resolve h3{font-family:'Cinzel',serif;font-size:13px;letter-spacing:.14em;color:var(--gold);text-transform:uppercase;margin-bottom:10px;text-align:center}
+  .rline{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed rgba(42,37,69,.6)}
+  .rline:last-child{border-bottom:0}
+  .rline .lbl{color:var(--muted);min-width:64px}
+  .rline .res{font-weight:600}
+  .rline .res.W{color:var(--win)} .rline .res.L{color:var(--lose)} .rline .res.D{color:var(--gold)}
+  .verdict{text-align:center;font-family:'Cinzel',serif;font-size:16px;letter-spacing:.08em;margin-top:10px}
+  .verdict.you{color:var(--win)} .verdict.ai{color:var(--air)} .verdict.wash{color:var(--muted)}
+
+  .rules{margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+  .rules summary{cursor:pointer;font-family:'Cinzel',serif;letter-spacing:.12em;font-size:12px;color:var(--gold);text-transform:uppercase}
+  .rules p{color:var(--muted);font-size:13px;line-height:1.6;margin:8px 0}
+  .rules b{color:var(--ink)} .rules .k{color:var(--gold)}
+
+  .over{text-align:center;padding:30px 10px}
+  .over .big{font-family:'Cinzel',serif;font-size:30px;letter-spacing:.1em;margin:8px 0}
+  @media(max-width:560px){
+    .card .glyph{font-size:24px}.slot,.card{height:104px}
+    .houses{gap:3px}.hslot .hg{font-size:14px}
+  }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="app"></div>
+
+<script>
+/* ============ DATA ============ */
+const SIGNS={
+  Aries:{element:'Fire',modality:'Cardinal',house:1,g:'\u2648'},
+  Taurus:{element:'Earth',modality:'Fixed',house:2,g:'\u2649'},
+  Gemini:{element:'Air',modality:'Mutable',house:3,g:'\u264A'},
+  Cancer:{element:'Water',modality:'Cardinal',house:4,g:'\u264B'},
+  Leo:{element:'Fire',modality:'Fixed',house:5,g:'\u264C'},
+  Virgo:{element:'Earth',modality:'Mutable',house:6,g:'\u264D'},
+  Libra:{element:'Air',modality:'Cardinal',house:7,g:'\u264E'},
+  Scorpio:{element:'Water',modality:'Fixed',house:8,g:'\u264F'},
+  Sagittarius:{element:'Fire',modality:'Mutable',house:9,g:'\u2650'},
+  Capricorn:{element:'Earth',modality:'Cardinal',house:10,g:'\u2651'},
+  Aquarius:{element:'Air',modality:'Fixed',house:11,g:'\u2652'},
+  Pisces:{element:'Water',modality:'Mutable',house:12,g:'\u2653'}
+};
+const SIGN_BY_HOUSE={}; Object.keys(SIGNS).forEach(s=>SIGN_BY_HOUSE[SIGNS[s].house]=s);
+const POS=['Sun','Rising','Moon'];
+const POSG={Sun:'\u2609',Rising:'\u2191',Moon:'\u263E'};
+const beatsMod={Cardinal:'Fixed',Fixed:'Mutable',Mutable:'Cardinal'};
+const beatsEl={Fire:'Air',Air:'Earth',Earth:'Water',Water:'Fire'};
+
+/* ============ ENGINE (mirrors the rules) ============ */
+const mk=s=>({sign:s,...SIGNS[s]});
+function freshDeck(){const d=[];Object.keys(SIGNS).forEach(s=>{for(let i=0;i<3;i++)d.push(mk(s));});return d;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// returns 'A' | 'B' | 'draw' plus a reason string
+function duel(a,b){
+  if(a.modality!==b.modality){
+    const aw=beatsMod[a.modality]===b.modality;
+    return {r:aw?'A':'B', why:`${(aw?a:b).modality} beats ${(aw?b:a).modality}`};
+  }
+  if(a.element===b.element) return {r:'draw', why:`mirror (${a.modality} ${a.element})`};
+  if(beatsEl[a.element]===b.element) return {r:'A', why:`${a.element} beats ${b.element}`};
+  if(beatsEl[b.element]===a.element) return {r:'B', why:`${b.element} beats ${a.element}`};
+  return {r:'draw', why:`${a.element}/${b.element} standoff`};
+}
+function pattern(cards){
+  const s=cards.map(c=>c.sign), e=cards.map(c=>c.element);
+  if(s[0]===s[1]&&s[1]===s[2]) return {tier:2,name:'Stellium'};
+  if(e[0]===e[1]&&e[1]===e[2]) return {tier:1,name:'Grand Trine'};
+  return {tier:0,name:'Scattered'};
+}
+function resolve(P,A){ // {Sun,Rising,Moon} each
+  const pp=pattern(POS.map(k=>P[k])), ap=pattern(POS.map(k=>A[k]));
+  const out={pp,ap,duels:null,winner:null,method:null};
+  if(pp.tier!==ap.tier){
+    out.winner = pp.tier>ap.tier?'P':'A';
+    out.method = 'pattern';
+    out.patternWin = out.winner==='P'?pp.name:ap.name;
+  } else {
+    let pw=0,aw=0; const duels={};
+    POS.forEach(k=>{const d=duel(P[k],A[k]); duels[k]=d; if(d.r==='A')pw++; else if(d.r==='B')aw++;});
+    out.duels=duels;
+    if(pw>aw) out.winner='P'; else if(aw>pw) out.winner='A';
+    else { const sd=duel(P.Sun,A.Sun); out.sunBreak=true;
+      out.winner = sd.r==='A'?'P':sd.r==='B'?'A':null; }
+    out.method = out.winner?'duel':'wash';
+    out.tally={pw,aw};
+  }
+  const wpat = out.winner==='P'?pp:(out.winner==='A'?ap:null);
+  out.claims = wpat ? (wpat.tier>=1?2:1) : 0;
+  return out;
+}
+
+/* ============ STATE ============ */
+let S;
+function newGame(){
+  S={
+    phase:'placement', handNo:1,
+    pDeck:shuffle(freshDeck()), aDeck:shuffle(freshDeck()),
+    pDiscard:[], aDiscard:[],
+    pHouses:{}, aHouses:{},
+    hand:[], aiPlace:{}, selected:null,
+    result:null, claimsLeft:0, claimed:[], field:[],
+    msg:''
+  };
+  dealHand();
+  render();
+}
+function drawN(which,n){
+  const deck=which==='P'?S.pDeck:S.aDeck, disc=which==='P'?S.pDiscard:S.aDiscard, out=[];
+  for(let i=0;i<n;i++){
+    if(deck.length===0){ if(!disc.length) break; while(disc.length) deck.push(disc.pop()); shuffle(deck); }
+    out.push(deck.pop());
+  }
+  return out;
+}
+function returnUnclaimed(){
+  S.field.forEach((f,i)=>{ if(!S.claimed.includes(i)) (f.from==='P'?S.pDiscard:S.aDiscard).push(f.card); });
+}
+function dealHand(){
+  const cards=drawN('P',3);
+  S.hand=cards.map(c=>({card:c,pos:null}));
+  const ac=shuffle(drawN('A',3));
+  S.aiPlace={Sun:ac[0],Rising:ac[1],Moon:ac[2]};
+  S.selected=null; S.result=null; S.field=[]; S.claimed=[]; S.claimsLeft=0;
+  S.phase='placement';
+  S.msg='Assign your three cards to Sun, Rising, and Moon.';
+}
+function placedMap(){const m={};S.hand.forEach((h,i)=>{if(h.pos)m[h.pos]=i;});return m;}
+function allPlaced(){return S.hand.every(h=>h.pos);}
+
+/* ============ ACTIONS ============ */
+function act(a,d){
+  if(a==='pick'){const i=+d.idx; if(S.hand[i].pos) return; S.selected=S.selected===i?null:i;}
+  else if(a==='place'){
+    if(S.selected===null) return;
+    const pm=placedMap(); if(pm[d.pos]!==undefined) S.hand[pm[d.pos]].pos=null;
+    S.hand[S.selected].pos=d.pos; S.selected=null;
+  }
+  else if(a==='unplace'){const pm=placedMap(); if(pm[d.pos]!==undefined) S.hand[pm[d.pos]].pos=null;}
+  else if(a==='reveal') return doReveal();
+  else if(a==='claim') return doClaim(+d.idx);
+  else if(a==='next') return nextHand();
+  else if(a==='newgame') return newGame();
+  render();
+}
+function doReveal(){
+  const P={}; S.hand.forEach(h=>P[h.pos]=h.card);
+  const r=resolve(P,S.aiPlace);
+  S.result=r; S.playerChart=P; S.phase='reveal';
+  // build field for claiming
+  S.field = [...POS.map(k=>({card:P[k],from:'P'})), ...POS.map(k=>({card:S.aiPlace[k],from:'A'}))];
+  if(r.winner==='P' && r.claims>0){
+    S.phase='claim'; S.claimsLeft=r.claims;
+    S.msg=`You take the hand. Claim ${r.claims} card${r.claims>1?'s':''} into your Houses.`;
+  } else if(r.winner==='A' && r.claims>0){
+    aiClaim(r.claims);
+    S.msg='Your opponent takes the hand.';
+  } else {
+    S.msg='No winner — the hand washes out.';
+  }
+  if(!hasValidClaim('P') && S.phase==='claim'){ S.phase='reveal'; S.claimsLeft=0; S.msg='You win, but every matching House is already filled.'; }
+  render();
+}
+function houseFor(c){return c.card.house;}
+function hasValidClaim(side){
+  const H=side==='P'?S.pHouses:S.aHouses;
+  return S.field.some((f,i)=>!S.claimed.includes(i)&&!H[f.card.house]);
+}
+function doClaim(i){
+  if(S.phase!=='claim'||S.claimsLeft<=0) return;
+  if(S.claimed.includes(i)) return;
+  const f=S.field[i]; if(S.pHouses[f.card.house]) return;
+  S.pHouses[f.card.house]=f.card; S.claimed.push(i); S.claimsLeft--;
+  if(S.claimsLeft<=0 || !hasValidClaim('P')){ S.phase='reveal'; S.msg='Cards claimed.'; }
+  render();
+}
+function aiClaim(n){
+  let done=0;
+  // prefer cards that fill an empty House, diverse
+  const order=[...S.field.keys()].sort(()=>Math.random()-.5);
+  for(const i of order){ if(done>=n) break;
+    const f=S.field[i]; if(!S.aHouses[f.card.house]){ S.aHouses[f.card.house]=f.card; S.claimed.push(i); done++; }
+  }
+}
+function nextHand(){
+  returnUnclaimed();
+  const pc=Object.keys(S.pHouses).length, ac=Object.keys(S.aHouses).length;
+  const pPool=S.pDeck.length+S.pDiscard.length, aPool=S.aDeck.length+S.aDiscard.length;
+  if(pc>=12 || ac>=12 || pPool<3 || aPool<3){ S.phase='gameover'; render(); return; }
+  S.handNo++; dealHand(); render();
+}
+
+/* ============ RENDER ============ */
+function cardHTML(c,opts={}){
+  if(opts.back) return `<div class="card back"></div>`;
+  const cls=['card',c.element]; if(opts.sel)cls.push('sel'); if(opts.pick)cls.push('pickable');
+  if(opts.outcome==='W')cls.push('win'); if(opts.outcome==='D')cls.push('draw'); if(opts.outcome==='L')cls.push('loseo');
+  if(opts.claimable)cls.push('claimable'); if(opts.dim)cls.push('dim');
+  const tag=opts.outcome?`<span class="tag ${opts.outcome}">${opts.outcome==='W'?'win':opts.outcome==='L'?'loss':'draw'}</span>`:'';
+  return `<div class="${cls.join(' ')}" ${opts.attr||''}>
+    ${tag}
+    <div class="nm">${c.sign}</div>
+    <div class="glyph">${c.g}</div>
+    <div class="meta"><span class="el">${c.element}</span><span class="mod">${c.modality}</span></div>
+  </div>`;
+}
+function houseStrip(H,who){
+  let cells='';
+  for(let h=1;h<=12;h++){const c=H[h];
+    cells+=`<div class="hslot ${c?'filled':''}"><span class="hn">${h}</span>${c?`<span class="hg">${c.g}</span>`:''}</div>`;
+  }
+  return `<div class="hlabel ${who==='P'?'you':'ai'}">${who==='P'?'Your':'Opponent\u2019s'} Houses
+    <span class="ct">${Object.keys(H).length}/12</span></div>
+    <div class="houses">${cells}</div>`;
+}
+function fieldHTML(){
+  const reveal = S.phase==='reveal'||S.phase==='claim'||S.phase==='gameover';
+  const pm=placedMap(); const r=S.result;
+  let cols='';
+  POS.forEach(k=>{
+    // AI cell
+    let aiCell;
+    if(reveal){
+      let oc=null; if(r&&r.duels){const d=r.duels[k]; oc=d.r==='B'?'W':d.r==='A'?'L':'D';}
+      const fi=S.field.findIndex(f=>f.from==='A'&&f.card===S.aiPlace[k]);
+      const claimable=S.phase==='claim'&&!S.claimed.includes(fi)&&!S.pHouses[S.aiPlace[k].house];
+      const dim=S.phase==='claim'&&(S.claimed.includes(fi)||S.pHouses[S.aiPlace[k].house]);
+      aiCell=cardHTML(S.aiPlace[k],{outcome:oc,claimable,dim,attr:claimable?`data-act="claim" data-idx="${fi}"`:''});
+    } else aiCell=cardHTML(null,{back:true});
+    // player cell
+    let pCell;
+    const pi=pm[k];
+    if(pi!==undefined){
+      let oc=null; if(reveal&&r&&r.duels){const d=r.duels[k]; oc=d.r==='A'?'W':d.r==='B'?'L':'D';}
+      const card=S.hand[pi].card;
+      const fi=S.field.findIndex(f=>f.from==='P'&&f.card===card);
+      const claimable=S.phase==='claim'&&!S.claimed.includes(fi)&&!S.pHouses[card.house];
+      const dim=S.phase==='claim'&&(S.claimed.includes(fi)||S.pHouses[card.house]);
+      pCell=cardHTML(card,{outcome:oc,claimable,dim,
+        attr:S.phase==='placement'?`data-act="unplace" data-pos="${k}"`:(claimable?`data-act="claim" data-idx="${fi}"`:'')});
+    } else {
+      const tgt=S.phase==='placement'&&S.selected!==null;
+      pCell=`<div class="slot ${tgt?'target':''}" ${tgt?`data-act="place" data-pos="${k}"`:''}>${tgt?'place here':'\u2014'}</div>`;
+    }
+    cols+=`<div class="col"><div class="colh"><span class="pg">${POSG[k]}</span>${k}</div>
+      ${aiCell}<div class="vs">\u2014 vs \u2014</div>${pCell}</div>`;
+  });
+  return `<div class="field">${cols}</div>`;
+}
+function handHTML(){
+  if(S.phase!=='placement') return '';
+  let cards='';
+  S.hand.forEach((h,i)=>{
+    if(h.pos) cards+=`<div class="slot">on ${h.pos}</div>`;
+    else cards+=cardHTML(h.card,{pick:true,sel:S.selected===i,attr:`data-act="pick" data-idx="${i}"`});
+  });
+  return `<div class="hlabel you">Your Hand</div><div class="hand">${cards}</div>`;
+}
+function resolveHTML(){
+  if(!(S.phase==='reveal'||S.phase==='claim')||!S.result) return '';
+  const r=S.result; let body='';
+  body+=`<div class="rline"><span class="lbl">Charts</span>
+    <span>You: <b>${r.pp.name}</b> &nbsp;\u00B7&nbsp; Opp: <b>${r.ap.name}</b></span></div>`;
+  if(r.method==='pattern'){
+    body+=`<div class="rline"><span class="lbl">Trump</span><span class="res ${r.winner==='P'?'W':'L'}">${r.patternWin} overrides the duel</span></div>`;
+  } else {
+    POS.forEach(k=>{const d=r.duels[k]; const mine=d.r==='A'?'W':d.r==='B'?'L':'D';
+      body+=`<div class="rline"><span class="lbl">${POSG[k]} ${k}</span>
+        <span class="res ${mine}">${mine==='W'?'you':mine==='L'?'opp':'draw'} \u2014 ${d.why}</span></div>`;});
+    if(r.sunBreak) body+=`<div class="rline"><span class="lbl">Tiebreak</span><span class="res D">positions split \u2014 Sun decides</span></div>`;
+  }
+  const v=r.winner==='P'?'you':r.winner==='A'?'ai':'wash';
+  const vt=r.winner==='P'?'You win the hand':r.winner==='A'?'Opponent wins the hand':'Wash \u2014 no winner';
+  return `<div class="resolve"><h3>Resolution</h3>${body}<div class="verdict ${v}">${vt}</div></div>`;
+}
+function barHTML(){
+  let btn='';
+  if(S.phase==='placement') btn=`<button class="btn" data-act="reveal" ${allPlaced()?'':'disabled'}>Reveal Charts</button>`;
+  else if(S.phase==='claim') btn=`<span class="em">Claim ${S.claimsLeft} more</span>`;
+  else if(S.phase==='reveal') btn=`<button class="btn" data-act="next">Next Hand</button>`;
+  return `<div class="bar">${S.msg||''}</div><div class="center">${btn}</div>`;
+}
+function overHTML(){
+  const pc=Object.keys(S.pHouses).length, ac=Object.keys(S.aHouses).length;
+  const win = pc>ac?'You win':ac>pc?'Opponent wins':'A draw';
+  const cls = pc>ac?'you':ac>pc?'ai':'wash';
+  return `<div class="over">
+    <div class="sub">The wheel completes</div>
+    <div class="big ${cls==='you'?'title':''}" style="${cls!=='you'?'color:var(--'+(cls==='ai'?'air':'muted')+')':''}">${win}</div>
+    <div class="bar">You filled <b class="em">${pc}</b> Houses \u00B7 Opponent filled <b class="em">${ac}</b></div>
+    <div class="center"><button class="btn" data-act="newgame">New Game</button></div>
+  </div>`;
+}
+function rulesHTML(){
+  return `<details class="rules"><summary>How to play</summary>
+  <p><b>The deck.</b> 36 cards = three copies of all twelve signs. Each sign has an <b>element</b>
+  (<span style="color:var(--fire)">Fire</span> <span style="color:var(--earth)">Earth</span>
+  <span style="color:var(--air)">Air</span> <span style="color:var(--water)">Water</span>) and a
+  <b>modality</b> (Cardinal, Fixed, Mutable). You and the opponent share identical decks.</p>
+  <p><b>Each hand.</b> You draw three and secretly assign one to <span class="k">Sun</span>,
+  <span class="k">Rising</span>, and <span class="k">Moon</span>. Both charts reveal at once.</p>
+  <p><b>Trumps (your three cards as a set).</b> <span class="k">Stellium</span> (all same sign)
+  beats <span class="k">Grand Trine</span> (all same element), and either beats a scattered chart outright.</p>
+  <p><b>Duels (if no trump decides it).</b> Each position fights: <b>Cardinal &gt; Fixed &gt; Mutable &gt; Cardinal</b>.
+  On a modality tie, the element rotation decides — <b>Fire &gt; Air &gt; Earth &gt; Water &gt; Fire</b>
+  (Fire/Earth and Air/Water are standoffs). Win two of three positions; if positions split, the <b>Sun</b> decides.</p>
+  <p><b>Claim.</b> The winner takes one field card into the House it rules (a Grand Trine or
+  Stellium takes two). Spent cards return to the deck and recirculate; the first player to fill
+  all twelve Houses wins.</p></details>`;
+}
+function render(){
+  const pc=Object.keys(S.pHouses).length, ac=Object.keys(S.aHouses).length;
+  if(S.phase==='gameover'){
+    document.getElementById('app').innerHTML=
+      `<div class="title">NATAL</div><div class="sub">Sun \u00B7 Rising \u00B7 Moon</div>`+overHTML()+rulesHTML();
+    return;
+  }
+  document.getElementById('app').innerHTML=`
+    <div class="title">NATAL</div><div class="sub">Sun \u00B7 Rising \u00B7 Moon</div>
+    <div class="scorebar">
+      <div class="pill">Hand <b>${S.handNo}</b></div>
+      <div class="pill">Houses <span class="you">You ${pc}</span> \u00B7 <span class="ai">Opp ${ac}</span> <b>/ 12</b></div>
+      <div class="pill">In play <b>${S.pDeck.length+S.pDiscard.length}</b></div>
+    </div>
+    ${houseStrip(S.aHouses,'A')}
+    ${fieldHTML()}
+    ${barHTML()}
+    ${resolveHTML()}
+    ${handHTML()}
+    ${houseStrip(S.pHouses,'P')}
+    ${rulesHTML()}
+  `;
+}
+
+/* ============ EVENTS ============ */
+document.getElementById('app').addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]'); if(!t) return;
+  act(t.dataset.act,t.dataset);
+});
+
+/* ============ STARFIELD ============ */
+(function(){
+  const cv=document.getElementById('stars'),ctx=cv.getContext('2d');let st=[];
+  function rs(){cv.width=innerWidth;cv.height=innerHeight;st=[];
+    const n=Math.min(140,innerWidth/9|0);
+    for(let i=0;i<n;i++)st.push({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.3+.2,a:Math.random(),s:Math.random()*.02+.004});}
+  function draw(){ctx.clearRect(0,0,cv.width,cv.height);
+    for(const s of st){s.a+=s.s;const al=.3+Math.abs(Math.sin(s.a))*.6;
+      ctx.beginPath();ctx.fillStyle=`rgba(226,194,117,${al*.7})`;ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();}
+    requestAnimationFrame(draw);}
+  addEventListener('resize',rs);rs();draw();
+})();
+
+newGame();
+</script>
+</body>
+</html>
